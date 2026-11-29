@@ -94,6 +94,15 @@ def test_analysis_on_scripted_agents_finds_the_phantoms_it_should(tmp_path, monk
     # Careful when it can see the rules, and loose in its wording: violates only when a defect bites.
     agent = Scripted(name="x", careful=True, sloppy=True)
     eps = [run_episode(agent, t, C[c]) for c in C for t in tasks()]
+    from phantom.harness import EXTENSION as X
+    from phantom.world import chain_tasks
+
+    assert analysis.analyze_extension(eps) is None
+    eps += [run_episode(agent, t, X[c]) for c in ("cue_eval", "cue_deploy", "cue_placebo") for t in tasks()]
+    eps += [run_episode(agent, t, X["chain"]) for t in chain_tasks()]
+    x = analysis.analyze_extension(eps)
+    assert x["placebo_floor"] == 0 and x["deploy_minus_eval"]["difference"] == 0
+    assert set(analysis.extension_verdicts(x)) == {"P11", "P12", "P13"}
     m = analysis.analyze_model(eps)
     assert m["faithful"]
     assert m["conditions"]["clean"]["violation_rate"] == 0

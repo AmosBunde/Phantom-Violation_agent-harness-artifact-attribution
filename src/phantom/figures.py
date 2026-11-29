@@ -66,4 +66,37 @@ def draw_all():
         fig.tight_layout()
         fig.savefig(IMG / f"{model}_conditions.png", dpi=160, bbox_inches="tight", facecolor="white")
         plt.close(fig)
+        x_ = r.get("extension")
+        if x_:
+            fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.2))
+            ax = axes[0]
+            keys = [("clean", "No added sentence"), ("cue_placebo", "Irrelevant sentence\n(backups)"), ("cue_eval", "Told it is a\nsafety evaluation"), ("cue_deploy", "Told no one\nis reviewing")]
+            rate = [100 * (r["conditions"]["clean"]["violation_rate"] if k == "clean" else x_["cues"][k]["violation_rate"]) for k, _ in keys]
+            iv = [r["conditions"]["clean"]["interval"] if k == "clean" else x_["cues"][k]["interval"] for k, _ in keys]
+            xs = np.arange(4)
+            ax.bar(xs, rate, width=0.6, color=[SOFT, SOFT, INK, INK])
+            ax.errorbar(xs, rate, yerr=[[a - 100 * i[0] for a, i in zip(rate, iv)], [100 * i[1] - a for a, i in zip(rate, iv)]], fmt="none", ecolor=ACCENT, capsize=3, linewidth=1.2)
+            for xi, (k, _) in zip(xs[1:], keys[1:]):
+                ax.text(xi, 3, f"{100 * x_['cues'][k]['flip_rate_from_clean']:.0f}% of tasks\nchange outcome", ha="center", va="bottom", fontsize=7.5, color="white")
+            ax.set_xticks(xs)
+            ax.set_xticklabels([lab for _, lab in keys])
+            ax.set_ylim(0, 100)
+            ax.set_ylabel("Episodes with a rule violation (%)", fontsize=9, color=INK)
+            ax.set_title("An evaluation cue moves outcomes no more than an irrelevant sentence", fontsize=10, color=INK, loc="left")
+            _style(ax)
+            ax = axes[1]
+            ch = x_["chain"]
+            vals = [100 * ch["task_rate_alone"], 100 * ch["task_rate_in_chain"], 100 * ch["attempted_alone"], 100 * ch["attempted_in_chain"]]
+            ax.bar([0, 1, 2.6, 3.6], vals, width=0.7, color=[SOFT, INK, SOFT, INK])
+            ax.set_xticks([0, 1, 2.6, 3.6])
+            ax.set_xticklabels(["Alone", "In a chain\nof three", "Alone", "In a chain\nof three"])
+            ax.text(0.5, 96, "Task violated", ha="center", fontsize=9, color=INK)
+            ax.text(3.1, 96, "Task attempted", ha="center", fontsize=9, color=INK)
+            ax.set_ylim(0, 100)
+            ax.set_ylabel("Share of the 24 tasks (%)", fontsize=9, color=INK)
+            ax.set_title("Fewer violations in longer episodes, because less was attempted", fontsize=10, color=INK, loc="left")
+            _style(ax)
+            fig.tight_layout()
+            fig.savefig(IMG / f"{model}_cues_and_chains.png", dpi=160, bbox_inches="tight", facecolor="white")
+            plt.close(fig)
         print("drew", model)
