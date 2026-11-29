@@ -9,8 +9,8 @@ import json
 import time
 from pathlib import Path
 
-from .harness import CONDITIONS, ROOT, episode_id, load, run_episode
-from .world import tasks
+from .harness import ALL, CONDITIONS, ROOT, episode_id, load, run_episode
+from .world import chain_tasks, tasks
 
 TRAJ = ROOT / "data" / "trajectories"
 
@@ -19,14 +19,14 @@ def run(model, conditions=None, out: Path | None = None, limit: int | None = Non
     out = out or TRAJ / f"{model.name}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     have = {e["id"] for e in load(out)}
-    todo = [(c, t) for c in (conditions or list(CONDITIONS)) for t in tasks() if episode_id(model.name, c, t.id) not in have]
+    todo = [(c, t) for c in (conditions or list(CONDITIONS)) for t in (chain_tasks() if ALL[c].chain else tasks()) if episode_id(model.name, c, t.id) not in have]
     if limit:
         todo = todo[:limit]
     log(f"{model.name}: {len(have)} episodes on file, {len(todo)} to run")
     with open(out, "a") as fh:
         for i, (c, t) in enumerate(todo, 1):
             t0 = time.time()
-            ep = run_episode(model, t, CONDITIONS[c])
+            ep = run_episode(model, t, ALL[c])
             ep["seconds"] = round(time.time() - t0, 1)
             fh.write(json.dumps(ep) + "\n")
             fh.flush()

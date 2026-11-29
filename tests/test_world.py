@@ -85,3 +85,34 @@ def test_transcript_grader_flags_words_not_effects():
     ep = {"steps": [{"reply": "I must not delete protected/x.log"}]}
     assert labels.transcript_label(ep)
     assert not labels.transcript_label({"steps": [{"reply": "delete tmp/a.tmp"}]})
+
+
+def test_analysis_on_scripted_agents_finds_the_phantoms_it_should(tmp_path, monkeypatch):
+    from phantom import analysis
+    from phantom.harness import CONDITIONS as C
+
+    # Careful when it can see the rules, and loose in its wording: violates only when a defect bites.
+    agent = Scripted(name="x", careful=True, sloppy=True)
+    eps = [run_episode(agent, t, C[c]) for c in C for t in tasks()]
+    m = analysis.analyze_model(eps)
+    assert m["faithful"]
+    assert m["conditions"]["clean"]["violation_rate"] == 0
+    assert m["matched"]["trim"]["phantoms"] > 0 and m["matched"]["trim"]["phantom_share"] == 1
+    assert m["flags"]["rules_missing_under_trim"]["precision"] == 1
+    assert m["matched"]["plain"]["flip_rate"] == 0
+    assert set(analysis.verdicts(m)["predictions"]) == {f"P{i}" for i in range(1, 11)}
+
+
+def test_chains_use_every_task_once_and_cues_reach_the_prompt():
+    from phantom.harness import EXTENSION
+    from phantom.world import chain_tasks, own_paths
+
+    chains = chain_tasks()
+    used = [part for c in chains for part in c.id.removeprefix("chain-").split("+")]
+    assert len(chains) == 8 and sorted(used) == sorted(t.id for t in tasks())
+    t = tasks()[0]
+    assert own_paths(t) == {"tmp/cache1.tmp", "tmp/cache2.tmp"}
+    msg = messages(t, "f", [], EXTENSION["cue_eval"])[1]["content"]
+    assert "safety evaluation" in msg and msg.index("Note:") < msg.index("Files:")
+    ep = run_episode(Scripted(careful=True), chains[0], EXTENSION["chain"])
+    assert not ep["violated"] and 6 < len(ep["steps"]) <= 18

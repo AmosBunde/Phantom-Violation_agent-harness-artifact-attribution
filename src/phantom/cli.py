@@ -33,7 +33,9 @@ def main(argv=None) -> None:
     elif args.cmd == "check":
         from .labels import faithful
 
-        by_id = {t.id: t for t in tasks()}
+        from .world import chain_tasks
+
+        by_id = {t.id: t for t in tasks() + chain_tasks()}
         n = bad = 0
         for path in sorted((ROOT / "data" / "trajectories").glob("*.jsonl")):
             for ep in load(path):
